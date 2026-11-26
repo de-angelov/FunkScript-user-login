@@ -22,10 +22,23 @@ schema DbCurrentUserRow = {
   username: String
 }
 
-schema SqlCause = {
-  cause: {
-    code: String
-  }
+ts {
+export const isUniqueViolationRaw = (value: unknown): boolean => {
+  if (value === null || typeof value !== "object") return false;
+  const err = value as {
+    _tag?: string;
+    reason?: { _tag?: string };
+    cause?: { code?: string; _tag?: string; cause?: { code?: string } };
+  };
+  // Effect v4 sql-pg maps unique violations to a structured `UniqueViolation` reason.
+  if (err.reason?._tag === "UniqueViolation") return true;
+  if (err._tag === "UniqueViolation") return true;
+  const cause = err.cause;
+  if (cause?._tag === "UniqueViolation") return true;
+  // Fallbacks: raw PostgreSQL `23505` at `cause.code` (v3-style) or nested `cause.cause.code`.
+  if (cause?.code === "23505") return true;
+  return cause?.cause?.code === "23505";
+};
 }
 
 pgConfig = Config.Redacted("DATABASE_URL") |> Config.withDefault(Redacted.make("postgres://postgres:postgres@localhost:5432/effect_login")) |> Config.map((url) => ({ url: url }))
@@ -33,7 +46,7 @@ pgLayer = PgClient.layerConfig(pgConfig)
 
 dbError = (cause: Unknown) => DatabaseError({ message: "Database query failed." })
 
-isUniqueViolation = (cause: Unknown) => Schema.decodeUnknownOption(SqlCause)(cause) |> Option.isSome
+isUniqueViolation = (cause: Unknown) => isUniqueViolationRaw(cause)
 
 createUserResult = (raw: Unknown) =>
   effect {
