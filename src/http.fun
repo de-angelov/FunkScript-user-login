@@ -22,7 +22,7 @@ invalidForm = (cause: Unknown) => ValidationError({ message: "Invalid form submi
 readRegisterForm = effect {
   fields <- formFields |> Effect.mapError(invalidForm)
   credentials <- Schema.decodeUnknownEffect(RegisterCredentials)({
-    username: fields.username or ""
+    username: (fields.username or "").trim()
     password: fields.password or ""
   }) |> Effect.mapError(invalidForm)
   => credentials
@@ -31,7 +31,7 @@ readRegisterForm = effect {
 readLoginForm = effect {
   fields <- formFields |> Effect.mapError(invalidForm)
   credentials <- Schema.decodeUnknownEffect(LoginCredentials)({
-    username: fields.username or ""
+    username: (fields.username or "").trim()
     password: fields.password or ""
   }) |> Effect.mapError(invalidForm)
   => credentials
