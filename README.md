@@ -77,7 +77,7 @@ the generated TypeScript.
 | `src/database.ts` `SqlSchema` queries | `src/database.fun` Effect SQL tagged templates inside an `effect` block |
 | `src/auth.ts` `Effect.Service` | `src/auth.fun` `service Auth` + `Layer.effect` |
 | `src/pages.tsx` `@kitajs/html` JSX | `src/pages.funx` JSX (same `safe` escaping), CSS via raw backtick string |
-| `src/http.ts` `HttpRouter` handlers | `src/http.fun` `HttpRouter.add` layers and `Effect.catchTags` |
+| `src/http.ts` `HttpRouter` handlers | `src/http.fun` `HttpRouter.add` layers and pipeline `catch` |
 | `src/main.ts` layer composition | `src/main.fun` `Layer.launch` + `NodeRuntime.runMain` |
 
 Everything is authored in FunScript. The only imperative seam is `node:http`'s
@@ -90,5 +90,5 @@ to Effect's PBKDF2-SHA256 Kdf so it runs entirely through Effect services.
 This is a comparison example, not a production auth system. There is no CSRF
 protection, rate limiting, or password reset. Sessions are stored for seven days.
 
-The `funscript` compiler is vendored as `vendor/funscript-0.2.3.tgz` so `npm install`
-is reproducible without a separate checkout.
+The `funscript` compiler is vendored as `vendor/funscript-0.2.3-thunk-pipe.tgz` so `npm install`
+is reproducible without a separate checkout. This build includes pipeline `catch` and `|>>` support.

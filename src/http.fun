@@ -3,7 +3,7 @@ import { Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Auth } from "./auth.js"
 import { LoginCredentials, RegisterCredentials, SessionToken } from "./domain.js"
-import { ValidationError } from "./errors.js"
+import { AppError, ValidationError } from "./errors.js"
 import { errorPage, homePage, loginPage, secretPage } from "./pages.js"
 
 htmlResponse = (body: String) =>
@@ -55,59 +55,56 @@ expireSession = () =>
     { path: "/" }
   ))
 
-registerHandler = (effect {
+handleAuthErrors = <R>(operation: Effect<HttpServerResponse.HttpServerResponse, AppError, R>) =>
+  operation
+  |> catch
+    | ValidationError(cause) => statusResponse(loginPage(cause.message), 400) |>> sync
+    | UsernameTaken => statusResponse(loginPage("That username is already taken."), 409) |>> sync
+    | InvalidCredentials => statusResponse(loginPage("Invalid username or password."), 401) |>> sync
+    | DatabaseError => statusResponse(errorPage("Unexpected server error."), 500) |>> sync
+    | CryptoError => statusResponse(errorPage("Unexpected server error."), 500) |>> sync
+
+registerHandler = effect {
   credentials <- readRegisterForm
   session <- Auth.register(credentials)
   response <- withSession("/secret", session.token)
   => response
-}) |> Effect.catchTags({
-  ValidationError: (cause) => Effect.sync(() => statusResponse(loginPage(cause.message), 400))
-  UsernameTaken: () => Effect.sync(() => statusResponse(loginPage("That username is already taken."), 409))
-  InvalidCredentials: () => Effect.sync(() => statusResponse(loginPage("Invalid username or password."), 401))
-  DatabaseError: () => Effect.sync(() => statusResponse(errorPage("Unexpected server error."), 500))
-  CryptoError: () => Effect.sync(() => statusResponse(errorPage("Unexpected server error."), 500))
-})
+}
+|> handleAuthErrors
 
-loginHandler = (effect {
+loginHandler = effect {
   credentials <- readLoginForm
   session <- Auth.login(credentials)
   response <- withSession("/secret", session.token)
   => response
-}) |> Effect.catchTags({
-  ValidationError: (cause) => Effect.sync(() => statusResponse(loginPage(cause.message), 400))
-  UsernameTaken: () => Effect.sync(() => statusResponse(loginPage("That username is already taken."), 409))
-  InvalidCredentials: () => Effect.sync(() => statusResponse(loginPage("Invalid username or password."), 401))
-  DatabaseError: () => Effect.sync(() => statusResponse(errorPage("Unexpected server error."), 500))
-  CryptoError: () => Effect.sync(() => statusResponse(errorPage("Unexpected server error."), 500))
-})
+}
+|> handleAuthErrors
 
 logoutHandler = effect {
   auth <- Auth
   request <- HttpServerRequest.HttpServerRequest
   token = sessionToken(request)
-  _ <- Option.match(token, {
-    onNone: () => Effect.void
-    onSome: (value) => auth.logout(value) |> Effect.catchTag("DatabaseError", () => Effect.logWarning("Could not delete the session"))
-  })
+  _ <- match token
+    | None => Effect.void
+    | Some(value) => auth.logout(value) |> catch
+        | DatabaseError => Effect.logWarning("Could not delete the session")
   response <- expireSession()
   => response
 }
 
-secretHandler = (effect {
+secretHandler = effect {
   auth <- Auth
   request <- HttpServerRequest.HttpServerRequest
   token = sessionToken(request)
-  current <- Option.match(token, {
-    onNone: () => Effect.succeed(Option.none())
-    onSome: (value) => auth.currentUser(value)
-  })
-  => Option.match(current, {
-    onNone: () => HttpServerResponse.redirect("/login", { status: 303 })
-    onSome: (user) => htmlResponse(secretPage(user.username))
-  })
-}) |> Effect.catchTag("DatabaseError", () =>
-  Effect.sync(() => statusResponse(errorPage("Unexpected server error."), 500))
-)
+  current <- match token
+    | None => Effect.succeed(Option.none())
+    | Some(value) => auth.currentUser(value)
+  => match current
+    | None => HttpServerResponse.redirect("/login", { status: 303 })
+    | Some(user) => htmlResponse(secretPage(user.username))
+}
+|> catch
+  | DatabaseError => statusResponse(errorPage("Unexpected server error."), 500) |>> sync
 
 export routes = Layer.mergeAll(
   HttpRouter.add("GET", "/", htmlResponse(homePage())),
