@@ -12,6 +12,7 @@ application expressed with a different effect notation and web stack.
 ## What it includes
 
 - Server-rendered HTML pages from `.funx` JSX (with `@kitajs/html` escaping)
+- CSS kept as a FunScript raw backtick string (`\{` / `\}` escape literal braces)
 - Registration and login forms
 - Schema-validated input with branded domain types
 - Session cookies backed by PostgreSQL
@@ -75,7 +76,7 @@ the generated TypeScript.
 | `src/password.ts` scrypt service | `src/password.fun` `service PasswordHasher` with Effect `Kdf`/`SecureRandom` |
 | `src/database.ts` `SqlSchema` queries | `src/database.fun` Effect SQL tagged templates inside an `effect` block |
 | `src/auth.ts` `Effect.Service` | `src/auth.fun` `service Auth` + `Layer.effect` |
-| `src/pages.tsx` `@kitajs/html` JSX | `src/pages.funx` JSX (same `safe` escaping) |
+| `src/pages.tsx` `@kitajs/html` JSX | `src/pages.funx` JSX (same `safe` escaping), CSS via raw backtick string |
 | `src/http.ts` `HttpRouter` handlers | `src/http.fun` `HttpRouter.add` layers and `Effect.catchTags` |
 | `src/main.ts` layer composition | `src/main.fun` `Layer.launch` + `NodeRuntime.runMain` |
 

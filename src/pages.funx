@@ -1,23 +1,38 @@
 // Server-rendered HTML. FunScript JSX (.funx) emits TSX and keeps @kitajs/html semantics.
 import type { Children } from "@kitajs/html"
-import { Option, Result } from "effect"
-import { Hex } from "effect/encoding"
 import { Username } from "./domain.js"
 
-lb = Hex.decodeString("7b") |> Result.getSuccess |> Option.getOrElse(() => "")
-rb = Hex.decodeString("7d") |> Result.getSuccess |> Option.getOrElse(() => "")
-rule = (selector: String, body: String) => selector + " " + lb + " " + body + " " + rb
-
-styles = [
-  rule(":root", "color-scheme: light;"),
-  rule("body", "max-width: 42rem; margin: 3rem auto; padding: 0 1rem; font-family: system-ui, sans-serif; line-height: 1.5; color: #1f2933;"),
-  rule("nav a", "margin-right: 1rem;"),
-  rule("form", "border: 1px solid #d9e2ec; border-radius: 8px; padding: 1rem; margin: 1rem 0;"),
-  rule("label", "display: block; margin-top: 0.75rem; font-weight: 600;"),
-  rule("input", "box-sizing: border-box; width: 100%; margin-top: 0.25rem; padding: 0.5rem;"),
-  rule("button", "margin-top: 1rem; padding: 0.5rem 1rem; cursor: pointer;"),
-  rule(".error", "color: #b00020;")
-] |> Array.join("\n")
+styles = `
+  :root \{ color-scheme: light; \}
+  body \{
+    max-width: 42rem;
+    margin: 3rem auto;
+    padding: 0 1rem;
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+    color: #1f2933;
+  \}
+  nav a \{ margin-right: 1rem; \}
+  form \{
+    border: 1px solid #d9e2ec;
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1rem 0;
+  \}
+  label \{ display: block; margin-top: 0.75rem; font-weight: 600; \}
+  input \{
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 0.25rem;
+    padding: 0.5rem;
+  \}
+  button \{
+    margin-top: 1rem;
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+  \}
+  .error \{ color: #b00020; \}
+`
 
 Layout = (title: String, children: Children) =>
   <html lang="en">
