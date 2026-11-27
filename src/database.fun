@@ -1,8 +1,8 @@
-// PostgreSQL repository written with Effect SQL and FunScript tagged templates.
+// PostgreSQL repository written with Effect SqlSchema and FunScript tagged templates.
 import { Config, Effect, Layer, Option, Redacted, Schema } from "effect"
-import { SqlClient } from "effect/sql"
+import { SqlClient, SqlError, SqlSchema } from "effect/sql"
 import { PgClient } from "@effect/sql-pg"
-import { CurrentUser, HashedPassword, HashedPasswordFromUnknown, SessionToken, UserId, UserIdFromUnknown, Username, UsernameFromUnknown } from "./domain.js"
+import { CurrentUser, HashedPassword, SessionToken, UserId, Username } from "./domain.js"
 import { DatabaseError, UsernameTaken } from "./errors.js"
 
 export schema UserRow = {
@@ -12,33 +12,9 @@ export schema UserRow = {
 }
 
 schema DbUserRow = {
-  id: Int
-  username: String
-  password_hash: String
-}
-
-schema DbCurrentUserRow = {
-  id: Int
-  username: String
-}
-
-ts {
-export const isUniqueViolationRaw = (value: unknown): boolean => {
-  if (value === null || typeof value !== "object") return false;
-  const err = value as {
-    _tag?: string;
-    reason?: { _tag?: string };
-    cause?: { code?: string; _tag?: string; cause?: { code?: string } };
-  };
-  // Effect v4 sql-pg maps unique violations to a structured `UniqueViolation` reason.
-  if (err.reason?._tag === "UniqueViolation") return true;
-  if (err._tag === "UniqueViolation") return true;
-  const cause = err.cause;
-  if (cause?._tag === "UniqueViolation") return true;
-  // Fallbacks: raw PostgreSQL `23505` at `cause.code` (v3-style) or nested `cause.cause.code`.
-  if (cause?.code === "23505") return true;
-  return cause?.cause?.code === "23505";
-};
+  id: UserId
+  username: Username
+  password_hash: HashedPassword
 }
 
 pgConfig = Config.Redacted("DATABASE_URL") |> Config.withDefault(Redacted.make("postgres://postgres:postgres@localhost:5432/effect_login")) |> Config.map((url) => ({ url: url }))
@@ -46,13 +22,8 @@ pgLayer = PgClient.layerConfig(pgConfig)
 
 dbError = (cause: Unknown) => DatabaseError({ message: "Database query failed." })
 
-isUniqueViolation = (cause: Unknown) => isUniqueViolationRaw(cause)
-
-createUserResult = (raw: Unknown) =>
-  effect {
-    row <- Schema.decodeUnknownEffect(DbUserRow)(raw) |> Effect.mapError(dbError)
-    => { id: UserIdFromUnknown(row.id), username: UsernameFromUnknown(row.username) }
-  }
+isUniqueViolation = (cause: Unknown) =>
+  SqlError.isSqlError(cause) and (cause.reason._tag #= "UniqueViolation")
 
 export service Database
   createUser: (username: Username, passwordHash: HashedPassword) => Effect<CurrentUser, UsernameTaken | DatabaseError>
@@ -80,69 +51,77 @@ DatabaseCore = Layer.effect(Database, effect {
   `
   _ <- createUsers |> Effect.mapError(dbError)
   _ <- createSessions |> Effect.mapError(dbError)
+
+  insertUser = SqlSchema.findOne({
+    Request: Schema.Struct({ username: Username, passwordHash: HashedPassword })
+    Result: CurrentUser
+    execute: (req) => sql`
+      INSERT INTO users (username, password_hash)
+      VALUES (${req.username}, ${req.passwordHash})
+      RETURNING id, username
+    `
+  })
+
+  selectUserByUsername = SqlSchema.findOneOption({
+    Request: Schema.String
+    Result: DbUserRow
+    execute: (username) => sql`
+      SELECT id, username, password_hash
+      FROM users
+      WHERE username = ${username}
+      LIMIT 1
+    `
+  })
+
+  insertSession = SqlSchema.void({
+    Request: Schema.Struct({ token: SessionToken, userId: UserId })
+    execute: (req) => sql`
+      INSERT INTO sessions (token, user_id)
+      VALUES (${req.token}, ${req.userId})
+    `
+  })
+
+  selectUserBySession = SqlSchema.findOneOption({
+    Request: SessionToken
+    Result: CurrentUser
+    execute: (token) => sql`
+      SELECT u.id, u.username
+      FROM sessions s
+      JOIN users u ON u.id = s.user_id
+      WHERE s.token = ${token} AND s.expires_at > NOW()
+      LIMIT 1
+    `
+  })
+
+  deleteSessionByToken = SqlSchema.void({
+    Request: SessionToken
+    execute: (token) => sql`
+      DELETE FROM sessions WHERE token = ${token}
+    `
+  })
+
   => {
     createUser: (username: Username, passwordHash: HashedPassword) =>
-      (effect {
-        insert = sql`
-          INSERT INTO users (username, password_hash)
-          VALUES (${username}, ${passwordHash})
-          RETURNING id, username, password_hash
-        `
-        rows <- insert |> Effect.mapError((cause) =>
-          match cause
-            | value when isUniqueViolation(value) => UsernameTaken({ message: "That username is already taken." })
-            | value => dbError(value)
-        )
-        user <- Option.match(rows[0], {
-          onNone: () => Effect.fail(DatabaseError({ message: "Could not create the user." }))
-          onSome: (raw) => createUserResult(raw)
-        })
-        => user
-      })
+      insertUser({ username, passwordHash })
+      |> Effect.mapError((cause) =>
+        match isUniqueViolation(cause)
+          | true => UsernameTaken({ message: "That username is already taken." })
+          | false => dbError(cause)
+      )
     findUserByUsername: (username: String) =>
-      (effect {
-        select = sql`
-          SELECT id, username, password_hash
-          FROM users
-          WHERE username = ${username}
-          LIMIT 1
-        `
-        rows <- select |> Effect.mapError(dbError)
-        => Option.match(rows[0], {
-          onNone: () => Option.none()
-          onSome: (raw) =>
-            Schema.decodeUnknownOption(DbUserRow)(raw)
-            |> Option.map((row) => ({
-              id: UserIdFromUnknown(row.id)
-              username: UsernameFromUnknown(row.username)
-              passwordHash: HashedPasswordFromUnknown(row.password_hash)
-            }))
-        })
-      })
+      selectUserByUsername(username)
+      |> Effect.map(Option.map((row) => ({
+        id: row.id
+        username: row.username
+        passwordHash: row.password_hash
+      })))
+      |> Effect.mapError(dbError)
     createSession: (token: SessionToken, userId: UserId) =>
-      ((sql`INSERT INTO sessions (token, user_id) VALUES (${token}, ${userId})`) |> Effect.mapError(dbError) |> Effect.asVoid)
+      insertSession({ token, userId }) |> Effect.mapError(dbError)
     findUserBySession: (token: SessionToken) =>
-      (effect {
-        select = sql`
-          SELECT u.id, u.username
-          FROM sessions s
-          JOIN users u ON u.id = s.user_id
-          WHERE s.token = ${token} AND s.expires_at > NOW()
-          LIMIT 1
-        `
-        rows <- select |> Effect.mapError(dbError)
-        => Option.match(rows[0], {
-          onNone: () => Option.none()
-          onSome: (raw) =>
-            Schema.decodeUnknownOption(DbCurrentUserRow)(raw)
-            |> Option.map((row) => ({
-              id: UserIdFromUnknown(row.id)
-              username: UsernameFromUnknown(row.username)
-            }))
-        })
-      })
+      selectUserBySession(token) |> Effect.mapError(dbError)
     deleteSession: (token: SessionToken) =>
-      ((sql`DELETE FROM sessions WHERE token = ${token}`) |> Effect.mapError(dbError) |> Effect.asVoid)
+      deleteSessionByToken(token) |> Effect.mapError(dbError)
   }
 })
 

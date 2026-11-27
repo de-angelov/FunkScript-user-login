@@ -1,5 +1,5 @@
 // HTTP routes with Effect's HttpRouter and FunScript effect blocks.
-import { Effect, Layer, Option, Schema } from "effect"
+import { Effect, FileSystem, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Auth } from "./auth.js"
 import { LoginCredentials, RegisterCredentials, SessionToken } from "./domain.js"
@@ -106,8 +106,15 @@ secretHandler = effect {
 |> catch
   | DatabaseError => statusResponse(errorPage("Unexpected server error."), 500) |>> sync
 
+stylesHandler = effect {
+  fs <- FileSystem.FileSystem
+  css <- fs.readFileString("public/styles.css") |> Effect.orDie
+  => HttpServerResponse.text(css, { contentType: "text/css; charset=utf-8" })
+}
+
 export routes = Layer.mergeAll(
   HttpRouter.add("GET", "/", htmlResponse(homePage())),
+  HttpRouter.add("GET", "/styles.css", stylesHandler),
   HttpRouter.add("GET", "/login", htmlResponse(loginPage(""))),
   HttpRouter.add("POST", "/register", registerHandler),
   HttpRouter.add("POST", "/login", loginHandler),
