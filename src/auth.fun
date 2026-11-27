@@ -43,7 +43,9 @@ AuthCore = Layer.effect(Auth, effect {
           onSome: (found) => Effect.succeed(found)
         })
         valid <- passwords.verify(credentials.password, user.passwordHash)
-        session <- valid and createSession({ id: user.id, username: user.username }) or invalidCredentials()
+        session <- match valid
+          | true => createSession({ id: user.id, username: user.username })
+          | false => invalidCredentials()
         => session
       })
     currentUser: (token: SessionToken) => database.findUserBySession(token)
