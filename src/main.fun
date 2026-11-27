@@ -7,8 +7,8 @@ import { AuthDefault } from "./auth.js"
 import { routes } from "./http.js"
 
 serverConfig = Config.all({
-  host: Config.String("HOST") |> Config.withDefault("127.0.0.1")
-  port: Config.Port("PORT") |> Config.withDefault(3000)
+  host: Config.String("HOST") |> withDefault("127.0.0.1")
+  port: Config.Port("PORT") |> withDefault(3000)
 })
 
 serverLayer = HttpRouter.serve(routes) |> provide(Layer.merge(AuthDefault, NodeFileSystem.layer))

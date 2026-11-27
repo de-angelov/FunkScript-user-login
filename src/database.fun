@@ -17,7 +17,7 @@ schema DbUserRow = {
   password_hash: HashedPassword
 }
 
-pgConfig = Config.Redacted("DATABASE_URL") |> Config.withDefault(Redacted.make("postgres://postgres:postgres@localhost:5432/effect_login")) |> Config.map((url) => ({ url: url }))
+pgConfig = Config.Redacted("DATABASE_URL") |> withDefault(Redacted.make("postgres://postgres:postgres@localhost:5432/effect_login")) |> map((url) => ({ url: url }))
 pgLayer = PgClient.layerConfig(pgConfig)
 
 dbError = (cause: Unknown) => DatabaseError({ message: "Database query failed." })

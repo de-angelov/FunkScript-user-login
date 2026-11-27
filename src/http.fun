@@ -13,8 +13,8 @@ statusResponse = (body: String, status: Number) =>
   HttpServerResponse.setStatus(htmlResponse(body), status)
 
 formFields = HttpServerRequest.schemaBodyUrlParams(Schema.Struct({
-  username: Schema.String |> Schema.withDecodingDefault(Effect.succeed(""))
-  password: Schema.String |> Schema.withDecodingDefault(Effect.succeed(""))
+  username: Schema.String |> withDecodingDefault(Effect.succeed(""))
+  password: Schema.String |> withDecodingDefault(Effect.succeed(""))
 }))
 
 invalidForm = (cause: Unknown) => ValidationError({ message: "Invalid form submission." })
@@ -41,19 +41,21 @@ sessionToken = (request: HttpServerRequest.HttpServerRequest) =>
   Schema.decodeUnknownOption(SessionToken)(request.cookies.session)
 
 withSession = (location: String, token: SessionToken) =>
-  Effect.orDie(HttpServerResponse.setCookie(
+  HttpServerResponse.setCookie(
     HttpServerResponse.redirect(location, { status: 303 }),
     "session",
     token,
     { httpOnly: true, sameSite: "lax", path: "/", maxAge: "7 days" }
-  ))
+  )
+  |> orDie
 
 expireSession = () =>
-  Effect.orDie(HttpServerResponse.expireCookie(
+  HttpServerResponse.expireCookie(
     HttpServerResponse.redirect("/login", { status: 303 }),
     "session",
     { path: "/" }
-  ))
+  )
+  |> orDie
 
 handleAuthErrors = <R>(operation: Effect<HttpServerResponse.HttpServerResponse, AppError, R>) =>
   operation

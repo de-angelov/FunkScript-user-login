@@ -8,8 +8,8 @@ import { CryptoError } from "./errors.js"
 
 pbkdf2 = Kdf.pbkdf2({ hash: Digest.sha256, iterations: 120000 })
 
-// Raw TypeScript gives us a UTF-8 byte view without Node APIs (FunScript has no `new` syntax).
-encodeUtf8 = (value: String) => ts { new TextEncoder().encode(value) }
+// Encode a UTF-8 string to bytes using Web TextEncoder.
+encodeUtf8 = (value: String) => TextEncoder().encode(value)
 
 decodeHex = (value: String) =>
   Hex.decode(value)

@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@types/node": "^20.17.0",
-    "funscript": "file:vendor/funscript-0.2.3-thunk-pipe.tgz",
+    "funscript": "file:vendor/funscript-0.2.3.tgz",
     "typescript": "^5.9.3"
   },
   "engines": {
