@@ -1,5 +1,5 @@
 // HTTP routes with Effect's HttpRouter and FunScript effect blocks.
-import { Effect, FileSystem, Layer, Option, Schema } from "effect"
+import { Effect, FileSystem, Layer, Option, Schema, String } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Auth } from "./auth.js"
 import { LoginCredentials, RegisterCredentials, SessionToken } from "./domain.js"
@@ -13,8 +13,8 @@ statusResponse = (body: String, status: Number) =>
   HttpServerResponse.setStatus(htmlResponse(body), status)
 
 formFields = HttpServerRequest.schemaBodyUrlParams(Schema.Struct({
-  username: Schema.optional(Schema.String)
-  password: Schema.optional(Schema.String)
+  username: Schema.String |> Schema.withDecodingDefault(Effect.succeed(""))
+  password: Schema.String |> Schema.withDecodingDefault(Effect.succeed(""))
 }))
 
 invalidForm = (cause: Unknown) => ValidationError({ message: "Invalid form submission." })
@@ -22,8 +22,8 @@ invalidForm = (cause: Unknown) => ValidationError({ message: "Invalid form submi
 readRegisterForm = effect {
   fields <- formFields |> mapError(invalidForm)
   credentials <- Schema.decodeUnknownEffect(RegisterCredentials)({
-    username: (fields.username or "").trim()
-    password: fields.password or ""
+    username: fields.username |> String.trim
+    password: fields.password
   }) |> mapError(invalidForm)
   => credentials
 }
@@ -31,8 +31,8 @@ readRegisterForm = effect {
 readLoginForm = effect {
   fields <- formFields |> mapError(invalidForm)
   credentials <- Schema.decodeUnknownEffect(LoginCredentials)({
-    username: (fields.username or "").trim()
-    password: fields.password or ""
+    username: fields.username |> String.trim
+    password: fields.password
   }) |> mapError(invalidForm)
   => credentials
 }
