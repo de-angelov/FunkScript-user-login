@@ -11,7 +11,7 @@ serverConfig = Config.all({
   port: Config.Port("PORT") |> Config.withDefault(3000)
 })
 
-serverLayer = HttpRouter.serve(routes) |> Layer.provide(Layer.merge(AuthDefault, NodeFileSystem.layer))
+serverLayer = HttpRouter.serve(routes) |> provide(Layer.merge(AuthDefault, NodeFileSystem.layer))
 appLayer = Layer.provide(serverLayer, NodeHttpServer.layerConfig(createServer, serverConfig))
 
 export main = Layer.launch(appLayer) |> NodeRuntime.runMain

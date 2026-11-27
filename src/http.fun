@@ -20,20 +20,20 @@ formFields = HttpServerRequest.schemaBodyUrlParams(Schema.Struct({
 invalidForm = (cause: Unknown) => ValidationError({ message: "Invalid form submission." })
 
 readRegisterForm = effect {
-  fields <- formFields |> Effect.mapError(invalidForm)
+  fields <- formFields |> mapError(invalidForm)
   credentials <- Schema.decodeUnknownEffect(RegisterCredentials)({
     username: (fields.username or "").trim()
     password: fields.password or ""
-  }) |> Effect.mapError(invalidForm)
+  }) |> mapError(invalidForm)
   => credentials
 }
 
 readLoginForm = effect {
-  fields <- formFields |> Effect.mapError(invalidForm)
+  fields <- formFields |> mapError(invalidForm)
   credentials <- Schema.decodeUnknownEffect(LoginCredentials)({
     username: (fields.username or "").trim()
     password: fields.password or ""
-  }) |> Effect.mapError(invalidForm)
+  }) |> mapError(invalidForm)
   => credentials
 }
 
@@ -108,7 +108,7 @@ secretHandler = effect {
 
 stylesHandler = effect {
   fs <- FileSystem.FileSystem
-  css <- fs.readFileString("public/styles.css") |> Effect.orDie
+  css <- fs.readFileString("public/styles.css") |> orDie
   => HttpServerResponse.text(css, { contentType: "text/css; charset=utf-8" })
 }
 

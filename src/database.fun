@@ -103,25 +103,25 @@ DatabaseCore = Layer.effect(Database, effect {
   => {
     createUser: (username: Username, passwordHash: HashedPassword) =>
       insertUser({ username, passwordHash })
-      |> Effect.mapError((cause) =>
+      |> mapError((cause) =>
         match isUniqueViolation(cause)
           | true => UsernameTaken({ message: "That username is already taken." })
           | false => dbError(cause)
       )
     findUserByUsername: (username: String) =>
       selectUserByUsername(username)
-      |> Effect.map(Option.map((row) => ({
+      |> map(Option.map((row) => ({
         id: row.id
         username: row.username
         passwordHash: row.password_hash
       })))
-      |> Effect.mapError(dbError)
+      |> mapError(dbError)
     createSession: (token: SessionToken, userId: UserId) =>
-      insertSession({ token, userId }) |> Effect.mapError(dbError)
+      insertSession({ token, userId }) |> mapError(dbError)
     findUserBySession: (token: SessionToken) =>
-      selectUserBySession(token) |> Effect.mapError(dbError)
+      selectUserBySession(token) |> mapError(dbError)
     deleteSession: (token: SessionToken) =>
-      deleteSessionByToken(token) |> Effect.mapError(dbError)
+      deleteSessionByToken(token) |> mapError(dbError)
   }
 })
 
