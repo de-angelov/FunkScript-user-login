@@ -1,9 +1,9 @@
-# FunScript User Login
+# FunkScript User Login
 
-A small server-rendered login app, written in [FunScript](https://github.com/de-angelov/funscript)
+A small server-rendered login app, written in [FunkScript](https://github.com/de-angelov/FunkScript)
 and compiled to TypeScript that runs on [Effect 4](https://effect.website).
 
-It is the FunScript counterpart to
+It is the FunkScript counterpart to
 [effect-user-login](https://github.com/de-angelov/effect-user-login),
 [scala-user-login](https://github.com/de-angelov/scala-user-login) and
 [servant-user-login](https://github.com/de-angelov/servant-user-login): the same small
@@ -12,7 +12,7 @@ application expressed with a different effect notation and web stack.
 ## What it includes
 
 - Server-rendered HTML pages from `.funx` JSX (with `@kitajs/html` escaping)
-- CSS kept as a FunScript raw backtick string (`\{` / `\}` escape literal braces)
+- CSS kept as a FunkScript raw backtick string (`\{` / `\}` escape literal braces)
 - Registration and login forms
 - Schema-validated input with branded domain types
 - Session cookies backed by PostgreSQL
@@ -22,12 +22,12 @@ application expressed with a different effect notation and web stack.
 
 ## Stack
 
-- **FunScript** — indentation-based notation that emits readable TypeScript for Effect
+- **FunkScript** — indentation-based notation that emits readable TypeScript for Effect
 - **Effect 4** — `Effect`, `Schema`, `Config`, `Layer`, services, error channels
 - **effect/crypto** — `Kdf`, `SecureRandom`, and the Node platform crypto layer
 - **effect/http** + **@effect/platform-node** — HTTP router and Node server
 - **@effect/sql** + **@effect/sql-pg** — typed SQL queries against PostgreSQL
-- **ts-pattern** and **mutative** — emitted by the FunScript compiler for `match` and `mut`
+- **ts-pattern** and **mutative** — emitted by the FunkScript compiler for `match` and `mut`
 - **PostgreSQL** — users and sessions
 
 ## Run it
@@ -45,7 +45,7 @@ npm start
 Open <http://localhost:3000>.
 
 `npm run dev` does codegen, build, and start in one command. `npm run check` type-checks
-the FunScript source with source-mapped diagnostics; `npm run typecheck` also type-checks
+the FunkScript source with source-mapped diagnostics; `npm run typecheck` also type-checks
 the generated TypeScript.
 
 ## Configuration
@@ -67,7 +67,7 @@ the generated TypeScript.
 | `POST /logout`   | Delete the session and clear the cookie  |
 | `GET /secret`    | Protected page; redirects when logged out |
 
-## How the FunScript maps to the original
+## How the FunkScript maps to the original
 
 | Original (`effect-user-login`) | Here |
 | ------------------------------ | ---- |
@@ -80,7 +80,7 @@ the generated TypeScript.
 | `src/http.ts` `HttpRouter` handlers | `src/http.fun` `HttpRouter.add` layers and pipeline `catch` |
 | `src/main.ts` layer composition | `src/main.fun` `Layer.launch` + `NodeRuntime.runMain` |
 
-Everything is authored in FunScript. The only imperative seam is `node:http`'s
+Everything is authored in FunkScript. The only imperative seam is `node:http`'s
 `createServer` passed to `NodeHttpServer.layerConfig`, which is how Effect's Node
 platform wrapper is meant to be used. Password hashing was changed from Node's scrypt
 to Effect's PBKDF2-SHA256 Kdf so it runs entirely through Effect services.
@@ -90,5 +90,4 @@ to Effect's PBKDF2-SHA256 Kdf so it runs entirely through Effect services.
 This is a comparison example, not a production auth system. There is no CSRF
 protection, rate limiting, or password reset. Sessions are stored for seven days.
 
-The `funscript` compiler is vendored as `vendor/funscript-0.2.3-thunk-pipe.tgz` so `npm install`
-is reproducible without a separate checkout. This build includes pipeline `catch` and `|>>` support.
+The app uses the published [`funkscript`](https://www.npmjs.com/package/funkscript) package. Its version and dependencies are pinned by `package-lock.json`; the package supplies the compiler and runtime helpers used by generated code.
