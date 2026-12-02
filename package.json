@@ -4,12 +4,12 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "codegen": "funkscript build src --outDir gen",
+    "codegen": "node -e \"require('node:fs').rmSync('ts-dist', { recursive: true, force: true })\" && funkscript build src --outDir ts-dist",
     "check": "funkscript check src",
-    "build": "tsc -p tsconfig.build.json",
-    "typecheck": "npm run check && tsc -p tsconfig.build.json --noEmit",
-    "dev": "npm run codegen && npm run build && npm start",
-    "start": "node dist/main.js"
+    "build": "npm run codegen && node -e \"require('node:fs').rmSync('js-dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "typecheck": "npm run codegen && tsc -p tsconfig.build.json --noEmit",
+    "dev": "npm run build && npm start",
+    "start": "node js-dist/main.js"
   },
   "dependencies": {
     "@effect/platform-node": "4.1.2",

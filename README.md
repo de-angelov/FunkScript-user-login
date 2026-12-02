@@ -37,14 +37,14 @@ Requires Node 22.19+ (Effect 4's Node HTTP server).
 ```bash
 npm install
 docker compose up -d --wait db
-npm run codegen   # .fun/.funx -> gen/*.ts|tsx
-npm run build     # gen -> dist
+npm run build     # regenerate TypeScript and compile it to js-dist/*.js
 npm start
 ```
 
 Open <http://localhost:3000>.
 
-`npm run dev` does codegen, build, and start in one command. `npm run check` type-checks
+`npm run codegen` generates TypeScript in `ts-dist` without building JavaScript.
+`npm run dev` builds and starts the app in one command. `npm run check` type-checks
 the FunkScript source with source-mapped diagnostics; `npm run typecheck` also type-checks
 the generated TypeScript.
 
