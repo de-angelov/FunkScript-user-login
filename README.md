@@ -37,16 +37,18 @@ Requires Node 22.19+ (Effect 4's Node HTTP server).
 ```bash
 npm install
 docker compose up -d --wait db
-npm run build     # regenerate TypeScript and compile it to js-dist/*.js
+npm run build     # emit TypeScript (without the checker) and compile it to js-dist/*.js
 npm start
 ```
 
 Open <http://localhost:3000>.
 
-`npm run codegen` generates TypeScript in `ts-dist` without building JavaScript.
-`npm run dev` builds and starts the app in one command. `npm run check` type-checks
-the FunkScript source with source-mapped diagnostics; `npm run typecheck` also type-checks
-the generated TypeScript.
+`npm run codegen` emits TypeScript in `ts-dist` without building JavaScript or re-running
+the FunkScript checker. `npm run dev` builds and starts the app in one command.
+`npm run check` type-checks the FunkScript source with source-mapped diagnostics;
+`npm run typecheck` runs that check and also type-checks the generated TypeScript.
+Run `npm run verify` before merging or releasing to run both the FunkScript check and
+the full build.
 
 ## Configuration
 
