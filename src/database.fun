@@ -22,8 +22,9 @@ pgLayer = PgClient.layerConfig(pgConfig)
 
 dbError = (cause: Unknown) => DatabaseError({ message: "Database query failed." })
 
-isUniqueViolation = (cause: Unknown) =>
-  SqlError.isSqlError(cause) and (cause.reason._tag #= "UniqueViolation")
+isUniqueViolation = (cause: Unknown) => ts {
+  SqlError.isSqlError(cause) ? cause.reason?._tag === "UniqueViolation" : false
+}
 
 export service Database
   createUser: (username: Username, passwordHash: HashedPassword) => Effect<CurrentUser, UsernameTaken | DatabaseError>
