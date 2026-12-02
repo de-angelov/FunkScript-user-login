@@ -90,4 +90,4 @@ to Effect's PBKDF2-SHA256 Kdf so it runs entirely through Effect services.
 This is a comparison example, not a production auth system. There is no CSRF
 protection, rate limiting, or password reset. Sessions are stored for seven days.
 
-The app uses the published [`funkscript`](https://www.npmjs.com/package/funkscript) package. Its version and dependencies are pinned by `package-lock.json`; the package supplies the compiler and runtime helpers used by generated code.
+The app uses the published [`funkscript`](https://www.npmjs.com/package/funkscript) package as a build-time compiler (`devDependencies`). Its version is pinned by `package-lock.json`. The generated code imports only runtime libraries such as `ts-pattern` and `mutative`; `funkscript` is not needed in production.
