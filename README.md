@@ -12,7 +12,7 @@ application expressed with a different effect notation and web stack.
 ## What it includes
 
 - Server-rendered HTML pages from `.funx` JSX (with `@kitajs/html` escaping)
-- CSS kept as a FunkScript raw backtick string (`\{` / `\}` escape literal braces)
+- CSS served from `public/styles.css`
 - Registration and login forms
 - Schema-validated input with branded domain types
 - Session cookies backed by PostgreSQL
@@ -45,8 +45,9 @@ Open <http://localhost:3000>.
 
 `npm run codegen` emits TypeScript in `ts-dist` without building JavaScript or re-running
 the FunkScript checker. `npm run dev` builds and starts the app in one command.
-`npm run check` type-checks the FunkScript source with source-mapped diagnostics;
-`npm run typecheck` runs that check and also type-checks the generated TypeScript.
+`npm run check` type-checks the FunkScript source and runs the compiler's
+idiomatic checks with source-mapped diagnostics. `npm run typecheck` also
+type-checks the generated TypeScript.
 Run `npm run verify` before merging or releasing to run both the FunkScript check and
 the full build.
 
@@ -78,14 +79,14 @@ the full build.
 | `src/password.ts` scrypt service | `src/password.fun` `service PasswordHasher` with Effect `Kdf`/`SecureRandom` |
 | `src/database.ts` `SqlSchema` queries | `src/database.fun` Effect SQL tagged templates inside an `effect` block |
 | `src/auth.ts` `Effect.Service` | `src/auth.fun` `service Auth` + `Layer.effect` |
-| `src/pages.tsx` `@kitajs/html` JSX | `src/pages.funx` JSX (same `safe` escaping), CSS via raw backtick string |
+| `src/pages.tsx` `@kitajs/html` JSX | `src/pages.funx` JSX with `safe` escaping |
 | `src/http.ts` `HttpRouter` handlers | `src/http.fun` `HttpRouter.add` layers and pipeline `catch` |
 | `src/main.ts` layer composition | `src/main.fun` `Layer.launch` + `NodeRuntime.runMain` |
 
-Everything is authored in FunkScript. The only imperative seam is `node:http`'s
-`createServer` passed to `NodeHttpServer.layerConfig`, which is how Effect's Node
-platform wrapper is meant to be used. Password hashing was changed from Node's scrypt
-to Effect's PBKDF2-SHA256 Kdf so it runs entirely through Effect services.
+`Auth`, `Database`, and `PasswordHasher` use FunkScript's native `service`
+declarations with indented method signatures. Their implementations use
+`Layer.effect` to acquire dependencies. PostgreSQL handles duplicate usernames
+through `ON CONFLICT`, which the database service maps to `UsernameTaken`.
 
 ## Notes
 

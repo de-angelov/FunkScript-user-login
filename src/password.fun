@@ -3,8 +3,8 @@ import { Effect, Layer, Option, Result, Schema } from "effect"
 import { Digest, Kdf, SecureRandom } from "effect/crypto"
 import { NodeCrypto } from "@effect/platform-node"
 import { Hex } from "effect/encoding"
-import { HashedPassword, HashedPasswordFromUnknown, Password } from "./domain.js"
-import { CryptoError } from "./errors.js"
+import { HashedPassword, HashedPasswordFromUnknown, Password } from "./domain.fun"
+import { CryptoError } from "./errors.fun"
 
 pbkdf2 = Kdf.pbkdf2({ hash: Digest.sha256, iterations: 120000 })
 
@@ -25,23 +25,26 @@ PasswordHasherCore = Layer.effect(PasswordHasher, effect {
   random <- SecureRandom.SecureRandom
   => {
     hash: (password: Password) =>
-      (effect {
+      effect {
         salt <- random.randomBytes(16)
         secret = encodeUtf8(password)
         derived <- kdf.derive(pbkdf2, secret, { salt, length: 32 })
         => HashedPasswordFromUnknown("{Hex.encode(salt)}:{Hex.encode(derived)}")
       }
-      |> mapError((cause) => CryptoError({ message: "Could not hash the password." })))
+      |> mapError((cause) => CryptoError({ message: "Could not hash the password." }))
     verify: (password: String, stored: HashedPassword) =>
-      (effect {
+      effect {
         parts = stored |> String.split(":")
-        salt = parts[0] |> getOrElse(() => "") |> decodeHex
+        salt =
+          parts[0]
+          |> getOrElse(() => "")
+          |> decodeHex
         expected = parts[1] |> getOrElse(() => "")
         secret = encodeUtf8(password)
         derived <- kdf.derive(pbkdf2, secret, { salt, length: 32 })
         => (derived |> Hex.encode) #= expected
       }
-      |> mapError((cause) => CryptoError({ message: "Could not verify the password." })))
+      |> mapError((cause) => CryptoError({ message: "Could not verify the password." }))
   }
 })
 

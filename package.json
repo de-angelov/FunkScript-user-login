@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "codegen": "node -e \"require('node:fs').rmSync('ts-dist', { recursive: true, force: true })\" && funkscript build src --outDir ts-dist --no-check",
-    "check": "funkscript check src",
+    "check": "funkscript check src --idiomatic",
     "build": "npm run codegen && node -e \"require('node:fs').rmSync('js-dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "typecheck": "npm run check && npm run codegen && tsc -p tsconfig.build.json --noEmit",
     "verify": "npm run check && npm run build",
@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@types/node": "^20.17.0",
-    "funkscript": "0.2.4",
+    "funkscript": "0.2.10",
     "typescript": "^5.9.3"
   },
   "engines": {

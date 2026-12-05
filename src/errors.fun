@@ -4,5 +4,4 @@ export error UsernameTaken(message: String)
 export error InvalidCredentials(message: String)
 export error DatabaseError(message: String)
 export error CryptoError(message: String)
-
 export schema AppError = ValidationError | UsernameTaken | InvalidCredentials | DatabaseError | CryptoError

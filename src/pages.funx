@@ -1,6 +1,6 @@
 // Server-rendered HTML. FunScript JSX (.funx) emits TSX and keeps @kitajs/html semantics.
 import type { Children } from "@kitajs/html"
-import { Username } from "./domain.js"
+import { Username } from "./domain.fun"
 
 Layout = (title: String, children: Children) =>
   <html lang="en">

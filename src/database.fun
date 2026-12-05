@@ -1,9 +1,9 @@
 // PostgreSQL repository written with Effect SqlSchema and FunScript tagged templates.
 import { Config, Effect, Layer, Option, Redacted, Schema } from "effect"
-import { SqlClient, SqlError, SqlSchema } from "effect/sql"
+import { SqlClient, SqlSchema } from "effect/sql"
 import { PgClient } from "@effect/sql-pg"
-import { CurrentUser, HashedPassword, SessionToken, UserId, Username } from "./domain.js"
-import { DatabaseError, UsernameTaken } from "./errors.js"
+import { CurrentUser, HashedPassword, SessionToken, UserId, Username } from "./domain.fun"
+import { DatabaseError, UsernameTaken } from "./errors.fun"
 
 export schema UserRow = {
   id: UserId
@@ -17,14 +17,24 @@ schema DbUserRow = {
   password_hash: HashedPassword
 }
 
-pgConfig = Config.Redacted("DATABASE_URL") |> withDefault(Redacted.make("postgres://postgres:postgres@localhost:5432/effect_login")) |> map((url) => ({ url: url }))
+schema NewUser = {
+  username: Username
+  passwordHash: HashedPassword
+}
+
+schema NewSession = {
+  token: SessionToken
+  userId: UserId
+}
+
+pgConfig =
+  Config.Redacted("DATABASE_URL")
+  |> withDefault(Redacted.make("postgres://postgres:postgres@localhost:5432/effect_login"))
+  |> map((url) => { url: url })
+
 pgLayer = PgClient.layerConfig(pgConfig)
 
-dbError = (cause: Unknown) => DatabaseError({ message: "Database query failed." })
-
-isUniqueViolation = (cause: Unknown) => ts {
-  SqlError.isSqlError(cause) ? cause.reason?._tag === "UniqueViolation" : false
-}
+dbError = () => DatabaseError({ message: "Database query failed." })
 
 export service Database
   createUser: (username: Username, passwordHash: HashedPassword) => Effect<CurrentUser, UsernameTaken | DatabaseError>
@@ -53,12 +63,13 @@ DatabaseCore = Layer.effect(Database, effect {
   _ <- createUsers |> Effect.mapError(dbError)
   _ <- createSessions |> Effect.mapError(dbError)
 
-  insertUser = SqlSchema.findOne({
-    Request: Schema.Struct({ username: Username, passwordHash: HashedPassword })
+  insertUser = SqlSchema.findOneOption({
+    Request: NewUser
     Result: CurrentUser
     execute: (req) => sql`
       INSERT INTO users (username, password_hash)
       VALUES (${req.username}, ${req.passwordHash})
+      ON CONFLICT (username) DO NOTHING
       RETURNING id, username
     `
   })
@@ -75,7 +86,7 @@ DatabaseCore = Layer.effect(Database, effect {
   })
 
   insertSession = SqlSchema.void({
-    Request: Schema.Struct({ token: SessionToken, userId: UserId })
+    Request: NewSession
     execute: (req) => sql`
       INSERT INTO sessions (token, user_id)
       VALUES (${req.token}, ${req.userId})
@@ -103,19 +114,21 @@ DatabaseCore = Layer.effect(Database, effect {
 
   => {
     createUser: (username: Username, passwordHash: HashedPassword) =>
-      insertUser({ username, passwordHash })
-      |> mapError((cause) =>
-        match isUniqueViolation(cause)
-          | true => UsernameTaken({ message: "That username is already taken." })
-          | false => dbError(cause)
-      )
+      effect {
+        created <- insertUser({ username, passwordHash }) |> mapError(dbError)
+        user <- match created
+          | Some(user) => Effect.succeed(user)
+          | None => Effect.fail(UsernameTaken({ message: "That username is already taken." }))
+        => user
+      }
+
     findUserByUsername: (username: String) =>
       selectUserByUsername(username)
-      |> map(Option.map((row) => ({
+      |> map(Option.map((row) => {
         id: row.id
         username: row.username
         passwordHash: row.password_hash
-      })))
+      }))
       |> mapError(dbError)
     createSession: (token: SessionToken, userId: UserId) =>
       insertSession({ token, userId }) |> mapError(dbError)
