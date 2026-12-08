@@ -36,12 +36,13 @@ pgLayer = PgClient.layerConfig(pgConfig)
 
 dbError = () => DatabaseError({ message: "Database query failed." })
 
-export service Database
+export service Database = {
   createUser: (username: Username, passwordHash: HashedPassword) => Effect<CurrentUser, UsernameTaken | DatabaseError>
   findUserByUsername: (username: String) => Effect<Option<UserRow>, DatabaseError>
   createSession: (token: SessionToken, userId: UserId) => Effect<Void, DatabaseError>
   findUserBySession: (token: SessionToken) => Effect<Option<CurrentUser>, DatabaseError>
   deleteSession: (token: SessionToken) => Effect<Void, DatabaseError>
+}
 
 DatabaseCore = Layer.effect(Database, effect {
   sql <- SqlClient.SqlClient

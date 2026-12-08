@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@types/node": "^20.17.0",
-    "funkscript": "0.2.10",
+    "funkscript": "0.2.20",
     "typescript": "^5.9.3"
   },
   "engines": {

@@ -10,11 +10,12 @@ import { PasswordHasher, PasswordHasherLive } from "./password.fun"
 
 invalidCredentials = () => Effect.fail(InvalidCredentials({ message: "Invalid username or password." }))
 
-export service Auth
+export service Auth = {
   register: (credentials: RegisterCredentials) => Effect<Session, AppError>
   login: (credentials: LoginCredentials) => Effect<Session, AppError>
   currentUser: (token: SessionToken) => Effect<Option<CurrentUser>, DatabaseError>
   logout: (token: SessionToken) => Effect<Void, DatabaseError>
+}
 
 AuthCore = Layer.effect(Auth, effect {
   database <- Database

@@ -16,9 +16,10 @@ decodeHex = (value: String) =>
   |> getSuccess
   |> getOrElse(() => Uint8Array.of())
 
-export service PasswordHasher
+export service PasswordHasher = {
   hash: (password: Password) => Effect<HashedPassword, CryptoError>
   verify: (password: String, stored: HashedPassword) => Effect<Boolean, CryptoError>
+}
 
 PasswordHasherCore = Layer.effect(PasswordHasher, effect {
   kdf <- Kdf.Kdf
