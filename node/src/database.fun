@@ -1,0 +1,143 @@
+// PostgreSQL repository written with Effect SqlSchema and FunScript tagged templates.
+import { Config, Effect, Layer, Option, Redacted, Schema } from "effect"
+import { SqlClient, SqlSchema } from "effect/sql"
+import { PgClient } from "@effect/sql-pg"
+import { CurrentUser, HashedPassword, SessionToken, UserId, Username } from "./domain.fun"
+import { DatabaseError, UsernameTaken } from "./errors.fun"
+
+export schema UserRow = {
+  id: UserId
+  username: Username
+  passwordHash: HashedPassword
+}
+
+schema DbUserRow = {
+  id: UserId
+  username: Username
+  password_hash: HashedPassword
+}
+
+schema NewUser = {
+  username: Username
+  passwordHash: HashedPassword
+}
+
+schema NewSession = {
+  token: SessionToken
+  userId: UserId
+}
+
+pgConfig =
+  Config.Redacted("DATABASE_URL")
+  |> withDefault(Redacted.make("postgres://postgres:postgres@localhost:5432/effect_login"))
+  |> map((url) => { url: url })
+
+pgLayer = PgClient.layerConfig(pgConfig)
+
+dbError = () => DatabaseError({ message: "Database query failed." })
+
+export service Database = {
+  createUser: (username: Username, passwordHash: HashedPassword) => Effect<CurrentUser, UsernameTaken | DatabaseError>
+  findUserByUsername: (username: String) => Effect<Option<UserRow>, DatabaseError>
+  createSession: (token: SessionToken, userId: UserId) => Effect<Void, DatabaseError>
+  findUserBySession: (token: SessionToken) => Effect<Option<CurrentUser>, DatabaseError>
+  deleteSession: (token: SessionToken) => Effect<Void, DatabaseError>
+}
+
+DatabaseCore = Layer.effect(Database, effect {
+  sql <- SqlClient.SqlClient
+  createUsers = sql`
+    CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY,
+      username TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `
+  createSessions = sql`
+    CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at TIMESTAMPTZ NOT NULL DEFAULT NOW() + INTERVAL '7 days'
+    )
+  `
+  _ <- createUsers |> Effect.mapError(dbError)
+  _ <- createSessions |> Effect.mapError(dbError)
+
+  insertUser = SqlSchema.findOneOption({
+    Request: NewUser
+    Result: CurrentUser
+    execute: (req) => sql`
+      INSERT INTO users (username, password_hash)
+      VALUES (${req.username}, ${req.passwordHash})
+      ON CONFLICT (username) DO NOTHING
+      RETURNING id, username
+    `
+  })
+
+  selectUserByUsername = SqlSchema.findOneOption({
+    Request: Schema.String
+    Result: DbUserRow
+    execute: (username) => sql`
+      SELECT id, username, password_hash
+      FROM users
+      WHERE username = ${username}
+      LIMIT 1
+    `
+  })
+
+  insertSession = SqlSchema.void({
+    Request: NewSession
+    execute: (req) => sql`
+      INSERT INTO sessions (token, user_id)
+      VALUES (${req.token}, ${req.userId})
+    `
+  })
+
+  selectUserBySession = SqlSchema.findOneOption({
+    Request: SessionToken
+    Result: CurrentUser
+    execute: (token) => sql`
+      SELECT u.id, u.username
+      FROM sessions s
+      JOIN users u ON u.id = s.user_id
+      WHERE s.token = ${token} AND s.expires_at > NOW()
+      LIMIT 1
+    `
+  })
+
+  deleteSessionByToken = SqlSchema.void({
+    Request: SessionToken
+    execute: (token) => sql`
+      DELETE FROM sessions WHERE token = ${token}
+    `
+  })
+
+  => {
+    createUser: (username: Username, passwordHash: HashedPassword) =>
+      effect {
+        created <- insertUser({ username, passwordHash }) |> mapError(dbError)
+        user <- match created
+          | Some(user) => Effect.succeed(user)
+          | None => Effect.fail(UsernameTaken({ message: "That username is already taken." }))
+        => user
+      }
+
+    findUserByUsername: (username: String) =>
+      selectUserByUsername(username)
+      |> map(Option.map((row) => {
+        id: row.id
+        username: row.username
+        passwordHash: row.password_hash
+      }))
+      |> mapError(dbError)
+    createSession: (token: SessionToken, userId: UserId) =>
+      insertSession({ token, userId }) |> mapError(dbError)
+    findUserBySession: (token: SessionToken) =>
+      selectUserBySession(token) |> mapError(dbError)
+    deleteSession: (token: SessionToken) =>
+      deleteSessionByToken(token) |> mapError(dbError)
+  }
+})
+
+export DatabaseLive = Layer.provide(DatabaseCore, pgLayer)

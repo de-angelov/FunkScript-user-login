@@ -7,3 +7,6 @@ js-dist/
 .funscript-cache/
 .env
 *.log
+
+.funkscript/
+.funkscript-cache/
